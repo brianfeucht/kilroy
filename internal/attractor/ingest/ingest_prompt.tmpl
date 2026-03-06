@@ -2,6 +2,27 @@ Follow the {{.SkillName}} skill in your system prompt exactly.
 
 Write the final .dot pipeline to pipeline.dot in your working directory.
 Do NOT write any other files. You must ONLY execute the skill, and you must NOT implement software directly.
+{{if .KilroyBin}}
+IMPORTANT: After writing pipeline.dot, validate it by running:
+  {{.KilroyBin}} attractor validate --graph pipeline.dot
+
+If validation fails, read the error output and fix the DOT file, then re-validate.
+Repeat until validation passes before finishing.
+{{end}}
+VALIDATION RULES your DOT graph MUST satisfy:
+- Exactly one start node (shape=Mdiamond) and one exit node (shape=Msquare).
+- Start node must have no incoming edges; exit node must have no outgoing edges.
+- All nodes must be reachable from start.
+- All edge targets must reference existing node IDs.
+- Every codergen node (shape=box) MUST have llm_provider set.
+- Every codergen node (shape=box) MUST have a prompt attribute.
+- Tool nodes (shape=parallelogram) MUST have tool_command set.
+- Diamond nodes (shape=diamond) used as decision points MUST have a prompt.
+- If a node has goal_gate=true, its edge to exit MUST use condition="outcome=success" or condition="outcome=partial_success". Do NOT use custom outcomes like "approved" for the exit edge.
+- If a node has goal_gate=true, it MUST have retry_target set.
+- Edge conditions must use valid syntax: condition="outcome=value" or condition="outcome=value && context.key=value".
+- Nodes with auto_status=true must NOT instruct writing to $KILROY_STAGE_STATUS_PATH in their prompt.
+- If provenance_version is set and a postmortem node exists with outcome=needs_replan, it should route to plan_fanout (not plan_work or other names).
 
 REQUIREMENTS:
 {{.Requirements}}

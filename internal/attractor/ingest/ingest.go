@@ -38,14 +38,16 @@ type Result struct {
 }
 
 // buildPrompt renders the ingest prompt template with the given requirements.
-func buildPrompt(requirements, skillName string) string {
+func buildPrompt(requirements, skillName, kilroyBin string) string {
 	var buf bytes.Buffer
 	data := struct {
 		Requirements string
 		SkillName    string
+		KilroyBin    string
 	}{
 		Requirements: requirements,
 		SkillName:    skillName,
+		KilroyBin:    kilroyBin,
 	}
 	if err := ingestPrompt.Execute(&buf, data); err != nil {
 		// Embedded template execution should not fail; keep ingest usable with
@@ -82,6 +84,16 @@ func buildCLIArgs(opts Options) (string, []string, string, error) {
 		maxTurns = 15
 	}
 
+	// Resolve our own binary path so Claude can run validation.
+	kilroyBin := ""
+	if selfPath, err := os.Executable(); err == nil {
+		if resolved, err := filepath.EvalSymlinks(selfPath); err == nil {
+			kilroyBin = resolved
+		} else {
+			kilroyBin = selfPath
+		}
+	}
+
 	args := []string{
 		"--model", opts.Model,
 		"--max-turns", fmt.Sprintf("%d", maxTurns),
@@ -115,7 +127,7 @@ func buildCLIArgs(opts Options) (string, []string, string, error) {
 	}
 
 	// The prompt is appended last as a positional argument.
-	args = append(args, buildPrompt(opts.Requirements, inferSkillName(opts.SkillPath)))
+	args = append(args, buildPrompt(opts.Requirements, inferSkillName(opts.SkillPath), kilroyBin))
 
 	return exe, args, tmpDir, nil
 }
