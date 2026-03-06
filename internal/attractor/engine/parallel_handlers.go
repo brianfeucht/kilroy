@@ -135,6 +135,14 @@ func (h *ParallelHandler) Execute(ctx context.Context, exec *Execution, node *mo
 		return runtime.Outcome{Status: runtime.StatusFail, FailureReason: err.Error()}, err
 	}
 
+	// Guard: a branch agent whose .git file wasn't properly repaired by
+	// git-worktree-repair can accidentally commit on the main worktree's
+	// branch, advancing HEAD past baseSHA. Detect this and reset HEAD so
+	// the engine checkpoint doesn't fail with a SHA mismatch.
+	if head, herr := gitutil.HeadSHA(exec.WorktreeDir); herr == nil && strings.TrimSpace(head) != baseSHA {
+		_ = gitutil.ResetHard(exec.WorktreeDir, baseSHA)
+	}
+
 	// Spec §9.6: emit ParallelCompleted CXDB event.
 	successCount, failCount := 0, 0
 	for _, r := range results {

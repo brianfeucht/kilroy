@@ -710,6 +710,10 @@ func (e *Engine) runLoop(ctx context.Context, current string, completed []string
 					if dispatchErr != nil {
 						return nil, dispatchErr
 					}
+					// Guard: reset HEAD if a branch agent leaked a commit onto the main worktree.
+					if head, herr := gitutil.HeadSHA(e.WorktreeDir); herr == nil && strings.TrimSpace(head) != baseSHA {
+						_ = gitutil.ResetHard(e.WorktreeDir, baseSHA)
+					}
 					stageDir := filepath.Join(e.LogsRoot, node.ID)
 					_ = os.MkdirAll(stageDir, 0o755)
 					_ = writeJSON(filepath.Join(stageDir, "parallel_results.json"), results)
